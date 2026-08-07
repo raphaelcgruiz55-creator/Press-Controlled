@@ -1,0 +1,47 @@
+import React from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import { useAppState } from '@/context/AppContext';
+import { Card, Header, PrimaryButton, Screen } from '@/components/AppUI';
+import { useColors } from '@/hooks/useColors';
+
+export default function MeasurementDetailsScreen() {
+  const colors = useColors();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { measurements, deleteMeasurement } = useAppState();
+  const item = measurements.find((measurement) => measurement.id === id);
+  if (!item) {
+    return <Screen><Header title="Medição" onBack={() => router.back()} /><Text style={[styles.missing, { color: colors.mutedForeground }]}>Esta medição não está mais disponível.</Text></Screen>;
+  }
+  const date = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(item.measuredAt));
+  const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(item.measuredAt));
+  const remove = () => Alert.alert('Excluir medição', 'Tem certeza que deseja excluir esta medição?', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: async () => { await deleteMeasurement(item.id); router.replace('/(tabs)/history' as never); } }]);
+  return (
+    <Screen>
+      <Header title="Detalhes da medição" subtitle={`${date} · ${time}`} onBack={() => router.back()} />
+      <Card style={[styles.heroCard, { backgroundColor: colors.navySoft, borderColor: 'transparent' }]}><Text style={[styles.kicker, { color: colors.primary }]}>PRESSÃO ARTERIAL</Text><Text style={[styles.pressure, { color: colors.foreground }]}>{item.systolic} <Text style={{ color: colors.primary }}>/</Text> {item.diastolic}</Text><Text style={[styles.unit, { color: colors.mutedForeground }]}>mmHg</Text><View style={styles.status}><Feather name="check-circle" size={15} color={colors.success} /><Text style={[styles.statusText, { color: colors.success }]}>Registro salvo manualmente</Text></View></Card>
+      <View style={styles.metrics}><Card style={styles.metric}><Feather name="heart" size={18} color={colors.destructive} /><Text style={[styles.metricValue, { color: colors.foreground }]}>{item.pulse}</Text><Text style={[styles.metricLabel, { color: colors.mutedForeground }]}>Pulso · bpm</Text></Card><Card style={styles.metric}><Feather name="calendar" size={18} color={colors.primary} /><Text style={[styles.metricValue, { color: colors.foreground }]}>{time}</Text><Text style={[styles.metricLabel, { color: colors.mutedForeground }]}>Horário</Text></Card></View>
+      <Text style={[styles.sectionLabel, { color: colors.foreground }]}>Observação</Text>
+      <Card><Text style={[styles.notes, { color: item.notes ? colors.foreground : colors.mutedForeground }]}>{item.notes || 'Nenhuma observação adicionada.'}</Text></Card>
+      <PrimaryButton label="Editar medição" onPress={() => router.push({ pathname: '/add-measurement' as never, params: { id: item.id } })} icon="edit-3" />
+      <PrimaryButton label="Excluir medição" onPress={remove} variant="danger" icon="trash-2" />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  missing: { textAlign: 'center', fontSize: 14, fontFamily: 'Inter_500Medium', marginTop: 60 },
+  heroCard: { alignItems: 'center', paddingVertical: 26 },
+  kicker: { fontSize: 10, letterSpacing: 1.2, fontFamily: 'Inter_700Bold' },
+  pressure: { fontSize: 46, fontFamily: 'Inter_700Bold', letterSpacing: -1.6, marginTop: 9 },
+  unit: { fontSize: 13, fontFamily: 'Inter_500Medium', marginTop: 2 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 16 },
+  statusText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  metrics: { flexDirection: 'row', gap: 10 },
+  metric: { flex: 1, marginBottom: 18, padding: 15 },
+  metricValue: { fontSize: 20, fontFamily: 'Inter_700Bold', marginTop: 10 },
+  metricLabel: { fontSize: 11, fontFamily: 'Inter_500Medium', marginTop: 4 },
+  sectionLabel: { fontSize: 16, fontFamily: 'Inter_700Bold', marginBottom: 10 },
+  notes: { fontSize: 14, lineHeight: 21, fontFamily: 'Inter_400Regular' },
+});

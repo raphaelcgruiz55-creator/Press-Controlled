@@ -1,0 +1,1 @@
+- [Expo + Clerk loading](clerk-expo-loading.md) — não bloqueie a árvore principal inteira em ClerkLoaded; o preview pode ficar branco enquanto o carregamento fica pendente.

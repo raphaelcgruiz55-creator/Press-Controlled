@@ -1,0 +1,471 @@
+Crie um aplicativo mobile chamado Pressão Controlada, seguindo o conceito de um app moderno de registro manual de pressão arterial.
+
+OBJETIVO
+
+O aplicativo deve permitir que o usuário registre manualmente suas medições de pressão arterial e acompanhe seu histórico através de um dashboard com médias e gráficos.
+
+IMPORTANTE:
+
+* O aplicativo NÃO mede pressão arterial.
+* Não utilizar câmera, microfone, sensores ou qualquer recurso para tentar medir pressão.
+* O usuário insere manualmente os valores.
+* O aplicativo não deve diagnosticar doenças.
+* O aplicativo não deve recomendar medicamentos ou tratamentos.
+* Incluir avisos claros de que o aplicativo não substitui acompanhamento médico.
+
+TECNOLOGIA
+
+Crie o projeto utilizando uma stack moderna e adequada para aplicativo mobile.
+
+Preferência:
+
+* React Native + Expo, se possível.
+* TypeScript.
+* Interface responsiva para Android e iOS.
+* Arquitetura organizada e fácil de continuar desenvolvendo.
+* Componentes reutilizáveis.
+* Banco de dados preparado para Supabase.
+* Se o Supabase não estiver configurado inicialmente, criar uma camada de serviço/mock para que o aplicativo possa funcionar durante o desenvolvimento.
+
+DESIGN
+
+Utilize um visual:
+
+* Moderno
+* Minimalista
+* Profissional
+* Clean
+* Fácil de usar
+* Inspirado em aplicativos modernos de saúde
+
+Cores principais:
+
+* Azul escuro/navy para textos e elementos principais.
+* Azul/roxo para botões e destaques.
+* Fundo branco ou cinza muito claro.
+* Verde para indicar valores dentro de uma faixa normal apenas de forma visual, sem diagnóstico.
+* Vermelho somente para elementos de atenção.
+* Cards com bordas arredondadas.
+* Sombras discretas.
+* Ícones simples.
+* Tipografia moderna.
+
+A navegação principal deve ficar na parte inferior da tela.
+
+Abas:
+
+1. Início
+2. Histórico
+3. Botão central “+”
+4. Lembretes
+5. Perfil
+
+TELAS
+
+1. ONBOARDING
+
+Criar uma tela inicial com:
+
+Título:
+“Bem-vindo ao Pressão Controlada”
+
+Texto:
+“Acompanhe suas medições de pressão arterial de forma simples, segura e organizada.”
+
+Adicionar um aviso:
+
+“Este aplicativo não mede a pressão arterial. Os valores devem ser inseridos manualmente.”
+
+Adicionar outro aviso:
+
+“Este aplicativo não substitui acompanhamento médico. Em caso de dúvidas, consulte um profissional de saúde.”
+
+Botões:
+
+* “Continuar”
+* “Pular”
+
+2. LOGIN
+
+Criar tela:
+
+Título:
+“Entrar”
+
+Texto:
+“Acesse sua conta para continuar”
+
+Campos:
+
+* E-mail
+* Senha
+
+Botões:
+
+* “Entrar”
+* “Continuar com Google”
+
+Links:
+
+* “Esqueci minha senha”
+* “Cadastre-se”
+
+Validar os campos e mostrar mensagens de erro amigáveis.
+
+3. CADASTRO
+
+Campos:
+
+* Nome
+* E-mail
+* Senha
+* Confirmar senha
+
+Botão:
+“Criar conta”
+
+Validar:
+
+* E-mail válido
+* Senha mínima
+* Confirmação de senha
+
+4. DASHBOARD / INÍCIO
+
+Criar uma tela inicial com:
+
+“Olá, [nome] 👋”
+
+Texto:
+“Aqui está o seu resumo de hoje.”
+
+Card principal:
+
+“Última medição”
+
+Exemplo:
+120 / 80 mmHg
+
+“Pulso: 72 bpm”
+
+Mostrar também data e horário.
+
+Depois criar seção:
+
+“Médias”
+
+Card:
+“Últimos 7 dias”
+121 / 81 mmHg
+
+Card:
+“Últimos 30 dias”
+118 / 78 mmHg
+
+Depois:
+
+“Evolução”
+
+Criar gráfico de linha mostrando:
+
+* Pressão sistólica
+* Pressão diastólica
+
+Filtros:
+
+* 7 dias
+* 30 dias
+* 90 dias
+
+Botão principal:
+“+ Registrar nova medição”
+
+Se não houver nenhuma medição:
+mostrar uma tela vazia amigável:
+
+“Você ainda não possui medições.”
+
+Botão:
+“Registrar primeira medição”
+
+5. REGISTRAR MEDIÇÃO
+
+Título:
+“Registrar medição”
+
+Campos:
+
+Data
+Hora
+
+“Pressão sistólica (mmHg)”
+Campo numérico
+
+“Pressão diastólica (mmHg)”
+Campo numérico
+
+“Pulso (bpm)”
+Campo numérico
+
+“Observação (opcional)”
+Campo de texto
+
+Placeholder:
+“Ex.: dor de cabeça, estresse, após exercício…”
+
+Botão:
+“Salvar medição”
+
+Validações:
+
+* Campos obrigatórios não podem ficar vazios.
+* Aceitar somente números.
+* Impedir valores obviamente inválidos.
+* Avisar caso a pressão sistólica seja menor ou igual à diastólica.
+* Permitir alterar data e horário.
+* Permitir várias medições no mesmo dia.
+
+Depois de salvar:
+
+* Mostrar confirmação.
+* Salvar no banco.
+* Atualizar dashboard.
+* Atualizar histórico.
+* Voltar para o dashboard.
+
+6. HISTÓRICO
+
+Título:
+“Histórico”
+
+Adicionar filtros:
+
+* Todas
+* 7 dias
+* 30 dias
+* 90 dias
+
+Cada registro deve mostrar:
+
+Data
+Hora
+120 / 80 mmHg
+❤️ 72 bpm
+
+Ao tocar em um registro:
+abrir tela de detalhes.
+
+Na tela de detalhes permitir:
+
+* Editar
+* Excluir
+
+Antes de excluir:
+mostrar confirmação:
+
+“Tem certeza que deseja excluir esta medição?”
+
+Botões:
+“Cancelar”
+“Excluir”
+
+7. LEMBRETES
+
+Criar tela:
+
+“Lembretes”
+
+Opção:
+
+“Ativar lembrete diário”
+
+Switch ON/OFF.
+
+Campo:
+
+“Horário do lembrete”
+
+Exemplo:
+08:00
+
+Permitir selecionar dias da semana.
+
+Texto informativo:
+
+“Você receberá uma notificação no horário selecionado para lembrar de registrar sua pressão arterial.”
+
+Utilizar notificações locais do dispositivo quando possível.
+
+8. PERFIL
+
+Criar tela:
+
+Nome do usuário
+E-mail
+
+Opções:
+
+* Lembretes
+* Informações do aplicativo
+* Política de Privacidade
+* Termos de Uso
+* Disclaimer médico
+* Suporte
+* Sair da conta
+
+Mostrar versão do aplicativo.
+
+BANCO DE DADOS
+
+Preparar estrutura para Supabase.
+
+Tabela:
+
+users
+
+Campos:
+
+* id
+* name
+* email
+* created_at
+
+Tabela:
+
+measurements
+
+Campos:
+
+* id
+* user_id
+* systolic
+* diastolic
+* pulse
+* measured_at
+* notes
+* created_at
+* updated_at
+
+Tabela:
+
+reminders
+
+Campos:
+
+* id
+* user_id
+* enabled
+* time
+* days
+* created_at
+* updated_at
+
+Cada usuário só pode visualizar suas próprias medições.
+
+DASHBOARD
+
+Calcular automaticamente:
+
+* Última medição
+* Média sistólica dos últimos 7 dias
+* Média diastólica dos últimos 7 dias
+* Média sistólica dos últimos 30 dias
+* Média diastólica dos últimos 30 dias
+
+O gráfico deve utilizar os registros reais do banco.
+
+Não utilizar dados médicos inventados como se fossem dados reais do usuário.
+
+Para demonstração inicial, pode utilizar dados mock claramente identificados como dados de exemplo.
+
+SEGURANÇA
+
+Implementar autenticação.
+
+Nunca deixar medições de um usuário acessíveis para outro usuário.
+
+Preparar estrutura para Row Level Security no Supabase.
+
+Não armazenar senha diretamente no banco da aplicação.
+
+Solicitar somente as permissões necessárias.
+
+RESPONSIVIDADE
+
+O aplicativo deve funcionar bem em:
+
+* iPhone
+* Android
+
+Adaptar telas para diferentes tamanhos de tela.
+
+UX
+
+Adicionar:
+
+* Loading states
+* Empty states
+* Mensagens de erro
+* Confirmações
+* Feedback visual após salvar
+* Botões desabilitados durante operações
+* Navegação intuitiva
+
+Evitar telas excessivamente carregadas.
+
+ESTRUTURA DO PROJETO
+
+Organizar o código de maneira profissional:
+
+src/
+components/
+screens/
+navigation/
+services/
+hooks/
+utils/
+types/
+constants/
+
+Separar:
+
+* componentes
+* telas
+* lógica de negócio
+* acesso ao banco
+* autenticação
+* navegação
+
+IMPORTANTE
+
+Não quero apenas uma landing page.
+
+Quero um aplicativo funcional, com navegação entre as telas e estrutura preparada para banco de dados.
+
+Primeiro implemente uma versão funcional usando dados mock caso o Supabase ainda não esteja configurado.
+
+Depois deixe claramente indicado no código onde inserir:
+
+* SUPABASE_URL
+* SUPABASE_ANON_KEY
+
+Não exponha chaves secretas no código.
+
+PRIMEIRA ENTREGA
+
+Comece implementando:
+
+1. Estrutura do projeto
+2. Navegação
+3. Onboarding
+4. Login
+5. Cadastro
+6. Dashboard
+7. Registrar medição
+8. Histórico
+9. Lembretes
+10. Perfil
+
+Depois execute/teste o projeto e corrija erros de compilação ou navegação.
+
+O resultado deve parecer um aplicativo real e pronto para continuar o desenvolvimento, e não apenas um protótipo estático.
