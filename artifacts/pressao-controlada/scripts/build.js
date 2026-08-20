@@ -75,6 +75,12 @@ function getDeploymentDomain() {
   process.exit(1);
 }
 
+function getClerkProxyUrl(expoPublicDomain) {
+  return process.env.CLERK_PROXY_URL
+    ? `https://${expoPublicDomain}${process.env.CLERK_PROXY_URL}`
+    : '';
+}
+
 function prepareDirectories(timestamp) {
   console.log('Preparing build directories...');
 
@@ -142,6 +148,8 @@ async function startMetro(expoPublicDomain, expoPublicReplId) {
     ...process.env,
     EXPO_PUBLIC_DOMAIN: expoPublicDomain,
     EXPO_PUBLIC_REPL_ID: expoPublicReplId,
+    EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.CLERK_PUBLISHABLE_KEY || '',
+    EXPO_PUBLIC_CLERK_PROXY_URL: getClerkProxyUrl(expoPublicDomain),
   };
 
   if (expoPublicReplId) {

@@ -1,11 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Measurement, Profile, Reminder } from '@/types/app';
 
+export type PendingChange =
+  | { operationId: string; type: 'measurement-create'; measurement: Measurement }
+  | { operationId: string; type: 'measurement-update'; measurement: Measurement }
+  | { operationId: string; type: 'measurement-delete'; id: string }
+  | { operationId: string; type: 'profile'; profile: Profile }
+  | { operationId: string; type: 'reminder'; reminder: Reminder };
+
 const keys = {
   onboarding: '@pressao-controlada/onboarding-complete',
   profile: (userId: string) => `@pressao-controlada/profile/${userId}`,
   measurements: (userId: string) => `@pressao-controlada/measurements/${userId}`,
   reminder: (userId: string) => `@pressao-controlada/reminder/${userId}`,
+  migratedToPostgres: (userId: string) => `@pressao-controlada/postgres-migrated-v1/${userId}`,
+  pendingChanges: (userId: string) => `@pressao-controlada/pending-changes-v1/${userId}`,
 };
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -50,9 +59,46 @@ export const localStore = {
   async saveReminder(userId: string, reminder: Reminder) {
     return writeJson(keys.reminder(userId), reminder);
   },
-};
+  async getMigrationComplete(userId: string) {
+    return (await AsyncStorage.getItem(keys.migratedToPostgres(userId))) === 'true';
+  },
+  async markMigrationComplete(userId: string) {
+    await AsyncStorage.setItem(keys.migratedToPostgres(userId), 'true');
+  },
+  async getPendingChanges(userId: string) {
+    return readJson<PendingChange[]>(keys.pendingChanges(userId), []);
+  },
+  async queuePendingChange(userId: string, change: PendingChange) {
+    const existing = await this.getPendingChanges(userId);
+    if (change.type === 'measurement-create' || change.type === 'measurement-update') {
+      const filtered = existing.filter((item) => !(
+        item.type === change.type && item.measurement.id === change.measurement.id
+      ));
+      await writeJson(keys.pendingChanges(userId), [...filtered, change]);
+      return change;
+    }
 
-// Supabase handoff:
-// Replace these localStore methods with Supabase queries scoped by auth.uid().
-// Expected tables: users, measurements, reminders. Never put SUPABASE_ANON_KEY
-// or SUPABASE_URL in source; use environment variables and Row Level Security.
+    if (change.type === 'measurement-delete') {
+      const filtered = existing.filter((item) => !(
+        (item.type === 'measurement-update' || item.type === 'measurement-delete') &&
+        (item.type === 'measurement-update' ? item.measurement.id : item.id) === change.id
+      ));
+      await writeJson(keys.pendingChanges(userId), [...filtered, change]);
+      return change;
+    }
+
+    const filtered = existing.filter((item) => item.type !== change.type);
+    await writeJson(keys.pendingChanges(userId), [...filtered, change]);
+    return change;
+  },
+  async savePendingChanges(userId: string, changes: PendingChange[]) {
+    await writeJson(keys.pendingChanges(userId), changes);
+  },
+  async removePendingChange(userId: string, operationId: string) {
+    const existing = await this.getPendingChanges(userId);
+    await writeJson(
+      keys.pendingChanges(userId),
+      existing.filter((item) => item.operationId !== operationId),
+    );
+  },
+};

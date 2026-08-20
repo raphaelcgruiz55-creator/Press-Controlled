@@ -32,6 +32,7 @@ export default function AddMeasurementScreen() {
     notes: existing.notes ?? '',
   } : initialDraft);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const set = (key: keyof MeasurementDraft, value: string) => setDraft((prev) => ({ ...prev, [key]: key === 'systolic' || key === 'diastolic' || key === 'pulse' ? value.replace(/[^0-9]/g, '') : value }));
 
   const handleSave = async () => {
@@ -51,8 +52,21 @@ export default function AddMeasurementScreen() {
       return;
     }
     const measuredAt = new Date(`${draft.date}T${draft.time}:00`).toISOString();
-    await saveMeasurement({ id: existing?.id, userId: '', systolic, diastolic, pulse, measuredAt, notes: draft.notes.trim() });
-    Alert.alert('Medição salva', 'Seu histórico foi atualizado.', [{ text: 'Continuar', onPress: () => router.replace('/(tabs)') }]);
+    try {
+      setSaving(true);
+      await saveMeasurement({ id: existing?.id, userId: '', systolic, diastolic, pulse, measuredAt, notes: draft.notes.trim() });
+      Alert.alert('Medição salva', 'Seu histórico foi atualizado.', [{ text: 'Continuar', onPress: () => router.replace('/(tabs)') }]);
+    } catch (saveError) {
+      const message = saveError instanceof Error ? saveError.message : 'Não foi possível sincronizar agora.';
+      setError(message);
+      Alert.alert(
+        'Medição salva neste dispositivo',
+        `${message} Ela continuará salva aqui e o app tentará novamente quando houver conexão.`,
+        [{ text: 'Continuar', onPress: () => router.replace('/(tabs)') }],
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -65,7 +79,7 @@ export default function AddMeasurementScreen() {
       <Field label="Pulso (bpm)" value={draft.pulse} onChangeText={(value) => set('pulse', value)} placeholder="Ex.: 72" keyboardType="numeric" autoCapitalize="none" />
       <Field label="Observação (opcional)" value={draft.notes} onChangeText={(value) => set('notes', value)} placeholder="Ex.: após exercício, antes do café..." multiline />
       {error ? <Text style={[styles.error, { color: colors.destructive }]}>{error}</Text> : null}
-      <PrimaryButton label={existing ? 'Salvar alterações' : 'Salvar medição'} onPress={() => void handleSave()} icon="check" />
+      <PrimaryButton label={saving ? 'Salvando...' : existing ? 'Salvar alterações' : 'Salvar medição'} onPress={() => void handleSave()} disabled={saving} icon="check" />
       <Text style={[styles.helper, { color: colors.mutedForeground }]}>Você pode registrar várias medições no mesmo dia.</Text>
     </Screen>
   );
