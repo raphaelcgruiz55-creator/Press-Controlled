@@ -16,7 +16,24 @@ export default function MeasurementDetailsScreen() {
   }
   const date = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(item.measuredAt));
   const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(item.measuredAt));
-  const remove = () => Alert.alert('Excluir medição', 'Tem certeza que deseja excluir esta medição?', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: async () => { await deleteMeasurement(item.id); router.replace('/(tabs)/history' as never); } }]);
+  const remove = () => Alert.alert('Excluir medição', 'Tem certeza que deseja excluir esta medição?', [
+    { text: 'Cancelar', style: 'cancel' },
+    {
+      text: 'Excluir',
+      style: 'destructive',
+      onPress: () => void (async () => {
+        try {
+          await deleteMeasurement(item.id);
+        } catch {
+          Alert.alert(
+            'Alteração salva neste dispositivo',
+            'A exclusão será sincronizada automaticamente quando houver conexão.',
+          );
+        }
+        router.replace('/(tabs)/history' as never);
+      })(),
+    },
+  ]);
   return (
     <Screen>
       <Header title="Detalhes da medição" subtitle={`${date} · ${time}`} onBack={() => router.back()} />

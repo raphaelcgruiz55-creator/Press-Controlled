@@ -18,7 +18,7 @@ const options = [
 
 export default function ProfileScreen() {
   const colors = useColors();
-  const { profile } = useAppState();
+  const { profile, syncNotice } = useAppState();
   const { signOut } = useClerk();
   const initials = profile?.name?.split(' ').slice(0, 2).map((name) => name[0]).join('').toUpperCase() ?? 'PC';
   const showInfo = (label: string) => Alert.alert(label, label === 'Disclaimer médico' ? 'Este aplicativo organiza registros informados manualmente. Ele não mede pressão, não diagnostica e não recomenda medicamentos ou tratamentos. Procure um profissional de saúde para orientação.' : 'Esta seção estará disponível em uma próxima atualização.');
@@ -26,6 +26,7 @@ export default function ProfileScreen() {
   return (
     <Screen>
       <Header title="Perfil" subtitle="Sua conta e preferências." />
+      {syncNotice ? <View style={[styles.syncNotice, { backgroundColor: colors.lavenderSoft }]}><Feather name="cloud-off" size={16} color={colors.accentForeground} /><Text style={[styles.syncNoticeText, { color: colors.accentForeground }]}>{syncNotice}</Text></View> : null}
       <Card style={[styles.profileCard, { backgroundColor: colors.navySoft, borderColor: 'transparent' }]}><View style={[styles.avatar, { backgroundColor: colors.primary }]}><Text style={[styles.avatarText, { color: colors.primaryForeground }]}>{initials}</Text></View><View style={styles.profileCopy}><Text style={[styles.name, { color: colors.foreground }]}>{profile?.name ?? 'Minha conta'}</Text><Text style={[styles.email, { color: colors.mutedForeground }]}>{profile?.email ?? 'Conta autenticada'}</Text></View><Feather name="edit-3" size={17} color={colors.primary} /></Card>
       <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>PREFERÊNCIAS E INFORMAÇÕES</Text>
       <Card style={styles.optionsCard}>{options.map((option, index) => <Pressable key={option.label} onPress={() => option.route ? router.push(option.route as never) : showInfo(option.label)} style={[styles.option, index < options.length - 1 && { borderBottomColor: colors.border, borderBottomWidth: 1 }]}><View style={[styles.optionIcon, { backgroundColor: colors.muted }]}><Feather name={option.icon} size={16} color={colors.primary} /></View><Text style={[styles.optionLabel, { color: colors.foreground }]}>{option.label}</Text><Feather name="chevron-right" size={16} color={colors.mutedForeground} /></Pressable>)}</Card>
@@ -37,6 +38,8 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   profileCard: { flexDirection: 'row', alignItems: 'center', padding: 16 },
+  syncNotice: { flexDirection: 'row', gap: 9, padding: 13, borderRadius: 15, marginBottom: 12 },
+  syncNoticeText: { flex: 1, fontSize: 12, lineHeight: 18, fontFamily: 'Inter_500Medium' },
   avatar: { width: 54, height: 54, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginRight: 13 },
   avatarText: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   profileCopy: { flex: 1 },

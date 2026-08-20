@@ -7,6 +7,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AppProvider } from '@/context/AppContext';
 import { ClerkProvider, useAuth, useUser } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
+import { setAuthTokenGetter, setBaseUrl } from '@workspace/api-client-react';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -22,6 +23,8 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY as string | undefined;
+const domain = process.env.EXPO_PUBLIC_DOMAIN;
+if (domain) setBaseUrl(`https://${domain}`);
 
 if (!publishableKey) {
   throw new Error('EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY is not configured.');
@@ -40,8 +43,13 @@ function RootLayoutNav() {
 }
 
 function AppProviders() {
-  const { userId, isSignedIn } = useAuth();
+  const { userId, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
+  const appUserId = userId ?? user?.id;
+  useEffect(() => {
+    setAuthTokenGetter(() => getToken());
+    return () => setAuthTokenGetter(null);
+  }, [getToken]);
   const userProfile = isSignedIn
     ? {
         name: user?.firstName ?? user?.username ?? 'Minha conta',
@@ -50,7 +58,7 @@ function AppProviders() {
     : null;
 
   return (
-    <AppProvider userId={userId ?? undefined} userProfile={userProfile}>
+    <AppProvider userId={appUserId ?? undefined} userProfile={userProfile}>
       <RootLayoutNav />
     </AppProvider>
   );
@@ -78,7 +86,11 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <GestureHandlerRootView>
             <KeyboardProvider>
-              <ClerkProvider publishableKey={publishableKey!} tokenCache={tokenCache}>
+              <ClerkProvider
+                publishableKey={publishableKey!}
+                tokenCache={tokenCache}
+                proxyUrl={process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined}
+              >
                 <AppProviders />
               </ClerkProvider>
             </KeyboardProvider>

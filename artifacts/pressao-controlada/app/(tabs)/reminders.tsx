@@ -24,8 +24,15 @@ export default function RemindersScreen() {
 
   const toggleDay = (day: number) => setDays((current) => current.includes(day) ? current.filter((item) => item !== day) : [...current, day].sort());
   const save = async () => {
-    await updateReminder({ enabled, time, days });
-    Alert.alert('Lembrete atualizado', enabled ? 'Você receberá um lembrete no horário escolhido.' : 'O lembrete diário foi desativado.');
+    try {
+      await updateReminder({ enabled, time, days });
+      Alert.alert('Lembrete atualizado', enabled ? 'Você receberá um lembrete no horário escolhido.' : 'O lembrete diário foi desativado.');
+    } catch {
+      Alert.alert(
+        'Lembrete salvo neste dispositivo',
+        'Não foi possível sincronizar agora. O app tentará novamente quando houver conexão.',
+      );
+    }
   };
 
   return (

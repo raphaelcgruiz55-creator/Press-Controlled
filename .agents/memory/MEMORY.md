@@ -1,1 +1,2 @@
 - [Expo + Clerk loading](clerk-expo-loading.md) — não bloqueie a árvore principal inteira em ClerkLoaded; o preview pode ficar branco enquanto o carregamento fica pendente.
+- [Sincronização local primeiro](local-first-postgres-sync.md) — operações locais precisam entrar em uma fila durável e ordenada antes de sincronizar com a nuvem.
