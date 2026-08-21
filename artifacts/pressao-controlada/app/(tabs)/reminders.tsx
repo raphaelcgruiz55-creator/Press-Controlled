@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAppState } from '@/context/AppContext';
@@ -21,6 +21,12 @@ export default function RemindersScreen() {
   const [time, setTime] = useState(reminder.time);
   const [enabled, setEnabled] = useState(reminder.enabled);
   const [days, setDays] = useState<number[]>(reminder.days);
+
+  useEffect(() => {
+    setTime(reminder.time);
+    setEnabled(reminder.enabled);
+    setDays(reminder.days);
+  }, [reminder]);
 
   const toggleDay = (day: number) => setDays((current) => current.includes(day) ? current.filter((item) => item !== day) : [...current, day].sort());
   const save = async () => {

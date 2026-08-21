@@ -6,10 +6,7 @@ import { useAppState } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { Card, EmptyState, MetricPill, PrimaryButton, Screen, SectionTitle } from '@/components/AppUI';
 import type { DateRange } from '@/types/app';
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value)).replace('.', '');
-}
+import { formatMeasurementDate, measurementTimestamp } from '@/utils/date';
 
 function TrendChart({ range, values }: { range: DateRange; values: { systolic: number; diastolic: number }[] }) {
   const colors = useColors();
@@ -52,11 +49,11 @@ export default function HomeScreen() {
   const visible = useMemo(() => {
     if (range === 'all') return measurements.slice(0, 8).reverse();
     const cutoff = Date.now() - range * 24 * 60 * 60 * 1000;
-    return measurements.filter((item) => +new Date(item.measuredAt) >= cutoff).slice(0, 8).reverse();
+      return measurements.filter((item) => (measurementTimestamp(item.measuredAt) ?? -Infinity) >= cutoff).slice(0, 8).reverse();
   }, [measurements, range]);
   const average = (days: number) => {
     const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
-    const list = measurements.filter((item) => +new Date(item.measuredAt) >= cutoff);
+    const list = measurements.filter((item) => (measurementTimestamp(item.measuredAt) ?? -Infinity) >= cutoff);
     if (!list.length) return null;
     const sys = Math.round(list.reduce((sum, item) => sum + item.systolic, 0) / list.length);
     const dia = Math.round(list.reduce((sum, item) => sum + item.diastolic, 0) / list.length);
@@ -69,7 +66,7 @@ export default function HomeScreen() {
     <Screen>
       <View style={styles.topRow}><View><Text style={[styles.eyebrow, { color: colors.primary }]}>SEU RESUMO</Text><Text style={[styles.greeting, { color: colors.foreground }]}>Olá, {profile?.name?.split(' ')[0] ?? 'por aqui'}</Text><Text style={[styles.subGreeting, { color: colors.mutedForeground }]}>Como você está se sentindo hoje?</Text></View><Pressable onPress={() => router.push('/profile' as never)} style={[styles.avatar, { backgroundColor: colors.lavenderSoft }]}><Text style={[styles.avatarText, { color: colors.accentForeground }]}>{(profile?.name?.[0] ?? 'P').toUpperCase()}</Text></Pressable></View>
       <Card style={[styles.disclaimer, { backgroundColor: colors.navySoft, borderColor: 'transparent' }]}><View style={[styles.infoIcon, { backgroundColor: colors.primary }]}><Ionicons name="shield-checkmark-outline" size={18} color={colors.primaryForeground} /></View><View style={styles.disclaimerCopy}><Text style={[styles.disclaimerTitle, { color: colors.foreground }]}>Registro seguro e manual</Text><Text style={[styles.disclaimerText, { color: colors.mutedForeground }]}>O app não mede sua pressão e não substitui seu acompanhamento médico.</Text></View></Card>
-      {last ? <Card style={styles.latestCard}><View style={styles.cardTop}><View><Text style={[styles.cardKicker, { color: colors.mutedForeground }]}>ÚLTIMA MEDIÇÃO</Text><Text style={[styles.pressureValue, { color: colors.foreground }]}>{last.systolic} <Text style={{ color: colors.primary }}>/</Text> {last.diastolic}</Text><Text style={[styles.unit, { color: colors.mutedForeground }]}>mmHg · Pulso {last.pulse} bpm</Text></View><View style={[styles.statusBadge, { backgroundColor: colors.navySoft }]}><Feather name="check-circle" size={15} color={colors.success} /><Text style={[styles.statusText, { color: colors.success }]}>Registrada</Text></View></View><View style={[styles.dateRow, { borderTopColor: colors.border }]}><Feather name="calendar" size={14} color={colors.mutedForeground} /><Text style={[styles.dateText, { color: colors.mutedForeground }]}>{formatDate(last.measuredAt)}</Text><Pressable onPress={() => router.push({ pathname: '/measurement' as never, params: { id: last.id } })}><Text style={[styles.detailsLink, { color: colors.primary }]}>Ver detalhes</Text></Pressable></View></Card> : <EmptyState icon="heart" title="Você ainda não possui medições" description="Registre sua primeira medição para começar a acompanhar seu histórico." action="Registrar medição" onAction={() => router.push('/add-measurement' as never)} />}
+      {last ? <Card style={styles.latestCard}><View style={styles.cardTop}><View><Text style={[styles.cardKicker, { color: colors.mutedForeground }]}>ÚLTIMA MEDIÇÃO</Text><Text style={[styles.pressureValue, { color: colors.foreground }]}>{last.systolic} <Text style={{ color: colors.primary }}>/</Text> {last.diastolic}</Text><Text style={[styles.unit, { color: colors.mutedForeground }]}>mmHg · Pulso {last.pulse} bpm</Text></View><View style={[styles.statusBadge, { backgroundColor: colors.navySoft }]}><Feather name="check-circle" size={15} color={colors.success} /><Text style={[styles.statusText, { color: colors.success }]}>Registrada</Text></View></View><View style={[styles.dateRow, { borderTopColor: colors.border }]}><Feather name="calendar" size={14} color={colors.mutedForeground} /><Text style={[styles.dateText, { color: colors.mutedForeground }]}>{formatMeasurementDate(last.measuredAt, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text><Pressable onPress={() => router.push({ pathname: '/measurement' as never, params: { id: last.id } })}><Text style={[styles.detailsLink, { color: colors.primary }]}>Ver detalhes</Text></Pressable></View></Card> : <EmptyState icon="heart" title="Você ainda não possui medições" description="Registre sua primeira medição para começar a acompanhar seu histórico." action="Registrar medição" onAction={() => router.push('/add-measurement' as never)} />}
       <SectionTitle title="Médias" />
       <View style={styles.metricsRow}><MetricPill value={average7 ?? '—'} label="Últimos 7 dias" tone="success" /><MetricPill value={average30 ?? '—'} label="Últimos 30 dias" tone="accent" /></View>
       <View style={styles.sectionGap}><SectionTitle title="Evolução" action="Ver histórico" onAction={() => router.push('/history' as never)} /><Card><View style={styles.filterRow}>{([7, 30, 90] as const).map((item) => <Pressable key={item} onPress={() => setRange(item)} style={[styles.filter, { backgroundColor: range === item ? colors.primary : colors.muted }]}><Text style={[styles.filterText, { color: range === item ? colors.primaryForeground : colors.mutedForeground }]}>{item} dias</Text></Pressable>)}</View><TrendChart range={range} values={visible} /></Card></View>

@@ -1,3 +1,4 @@
 - [Expo + Clerk loading](clerk-expo-loading.md) — não bloqueie a árvore principal inteira em ClerkLoaded; o preview pode ficar branco enquanto o carregamento fica pendente.
+- [Datas PostgreSQL no Expo](expo-postgres-dates.md) — normalize timestamps SQL antes de usar Date/Intl, pois o Hermes do Expo Go é mais restritivo que navegadores.
 - [Sincronização local primeiro](local-first-postgres-sync.md) — operações locais precisam entrar em uma fila durável e ordenada antes de sincronizar com a nuvem.
 - [Saída segura de formulários Expo](expo-form-exit-guards.md) — proteja rascunhos em todos os retornos nativos e libere explicitamente a saída após salvar.
