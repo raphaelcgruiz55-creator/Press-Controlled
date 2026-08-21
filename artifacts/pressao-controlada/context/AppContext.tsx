@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import type { Measurement, Profile, Reminder } from '@/types/app';
 import { healthApi, type HealthSnapshot } from '@/services/health-api';
 import { localStore, type PendingChange } from '@/services/storage';
+import { measurementTimestamp } from '@/utils/date';
 
 type AppContextValue = {
   hydrated: boolean;
@@ -72,7 +73,7 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
   const applySnapshot = useCallback(async (snapshot: HealthSnapshot, activeUserId: string) => {
     const remoteMeasurements = snapshot.measurements
       .map((measurement) => ({ ...measurement, userId: activeUserId }))
-      .sort((a, b) => +new Date(b.measuredAt) - +new Date(a.measuredAt));
+      .sort((a, b) => (measurementTimestamp(b.measuredAt) ?? 0) - (measurementTimestamp(a.measuredAt) ?? 0));
     await Promise.all([
       ...(snapshot.profile ? [localStore.saveProfile(activeUserId, snapshot.profile)] : []),
       localStore.saveMeasurements(activeUserId, remoteMeasurements),
@@ -102,7 +103,7 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
       ]);
       if (cancelled) return;
       setProfile(storedProfile ?? userProfile ?? null);
-      setMeasurements(storedMeasurements.sort((a, b) => +new Date(b.measuredAt) - +new Date(a.measuredAt)));
+      setMeasurements(storedMeasurements.sort((a, b) => (measurementTimestamp(b.measuredAt) ?? 0) - (measurementTimestamp(a.measuredAt) ?? 0)));
       setReminder(storedReminder);
 
       try {
@@ -182,7 +183,7 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
         updatedAt: now,
       };
       const nextList = [...currentMeasurements.filter((item) => item.id !== next.id), next]
-        .sort((a, b) => +new Date(b.measuredAt) - +new Date(a.measuredAt));
+        .sort((a, b) => (measurementTimestamp(b.measuredAt) ?? 0) - (measurementTimestamp(a.measuredAt) ?? 0));
       await localStore.queuePendingChange(userId, {
         operationId: operationId(),
         type: previous ? 'measurement-update' : 'measurement-create',

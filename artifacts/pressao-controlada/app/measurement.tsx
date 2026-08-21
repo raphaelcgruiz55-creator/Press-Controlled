@@ -5,6 +5,7 @@ import { Feather } from '@expo/vector-icons';
 import { useAppState } from '@/context/AppContext';
 import { Card, Header, PrimaryButton, Screen } from '@/components/AppUI';
 import { useColors } from '@/hooks/useColors';
+import { formatMeasurementDate } from '@/utils/date';
 
 export default function MeasurementDetailsScreen() {
   const colors = useColors();
@@ -16,8 +17,8 @@ export default function MeasurementDetailsScreen() {
   if (!item) {
     return <Screen><Header title="Medição" onBack={() => router.back()} /><Text style={[styles.missing, { color: colors.mutedForeground }]}>Esta medição não está mais disponível.</Text></Screen>;
   }
-  const date = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(item.measuredAt));
-  const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(item.measuredAt));
+  const date = formatMeasurementDate(item.measuredAt, { day: '2-digit', month: 'long', year: 'numeric' });
+  const time = formatMeasurementDate(item.measuredAt, { hour: '2-digit', minute: '2-digit' }, 'Horário indisponível');
   const remove = async () => {
     setDeleting(true);
     try {
