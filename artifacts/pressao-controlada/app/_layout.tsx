@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -45,9 +45,11 @@ function RootLayoutNav() {
 function AppProviders() {
   const { userId, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
+  const [authTokenReady, setAuthTokenReady] = useState(false);
   const appUserId = userId ?? user?.id;
   useEffect(() => {
     setAuthTokenGetter(() => getToken());
+    setAuthTokenReady(true);
     return () => setAuthTokenGetter(null);
   }, [getToken]);
   const userProfile = isSignedIn
@@ -58,7 +60,7 @@ function AppProviders() {
     : null;
 
   return (
-    <AppProvider userId={appUserId ?? undefined} userProfile={userProfile}>
+    <AppProvider authTokenReady={authTokenReady} userId={appUserId ?? undefined} userProfile={userProfile}>
       <RootLayoutNav />
     </AppProvider>
   );

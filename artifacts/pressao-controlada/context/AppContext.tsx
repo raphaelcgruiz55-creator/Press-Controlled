@@ -61,7 +61,7 @@ async function flushPendingChanges(userId: string) {
   return true;
 }
 
-export function AppProvider({ children, userId, userProfile }: { children: React.ReactNode; userId?: string; userProfile?: Profile | null }) {
+export function AppProvider({ children, userId, userProfile, authTokenReady = true }: { children: React.ReactNode; userId?: string; userProfile?: Profile | null; authTokenReady?: boolean }) {
   const [hydrated, setHydrated] = useState(false);
   const [onboardingComplete, setOnboardingComplete] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(userProfile ?? null);
@@ -93,6 +93,7 @@ export function AppProvider({ children, userId, userProfile }: { children: React
         setHydrated(true);
         return;
       }
+      if (!authTokenReady) return;
 
       const [storedProfile, storedMeasurements, storedReminder] = await Promise.all([
         localStore.getProfile(userId),
@@ -140,7 +141,7 @@ export function AppProvider({ children, userId, userProfile }: { children: React
     return () => {
       cancelled = true;
     };
-  }, [applySnapshot, userId, userProfile]);
+  }, [applySnapshot, authTokenReady, userId, userProfile]);
 
   const markOnboardingComplete = useCallback(async () => {
     await localStore.setOnboardingComplete(true);
