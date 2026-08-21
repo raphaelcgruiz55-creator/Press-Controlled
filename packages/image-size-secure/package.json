@@ -1,0 +1,10 @@
+{
+  "name": "@workspace/metro-image-size",
+  "version": "2.0.3",
+  "description": "Safe asset-dimension reader for Metro",
+  "main": "index.js",
+  "license": "MIT",
+  "files": [
+    "index.js"
+  ]
+}

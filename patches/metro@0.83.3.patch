@@ -1,0 +1,27 @@
+diff --git a/package.json b/package.json
+index a5f72d3cc40d05d1f58e135f3b5f8a2c88a7cc4d..aef6f561d8963573b854bdd0aeab21b659137929 100644
+--- a/package.json
++++ b/package.json
+@@ -34,7 +34,6 @@
+     "flow-enums-runtime": "^0.0.6",
+     "graceful-fs": "^4.2.4",
+     "hermes-parser": "0.32.0",
+-    "image-size": "^1.0.2",
+     "invariant": "^2.2.4",
+     "jest-worker": "^29.7.0",
+     "jsc-safe-url": "^0.2.2",
+diff --git a/src/Assets.js b/src/Assets.js
+index 0870a4c62c7ef9e7fb3a93c0bed74aa8ea5a765e..f34e46628f240ed68ecb3d60113a7517ae32b817 100644
+--- a/src/Assets.js
++++ b/src/Assets.js
+@@ -14,7 +14,9 @@ var AssetPaths = _interopRequireWildcard(
+ );
+ var _crypto = _interopRequireDefault(require("crypto"));
+ var _fs = _interopRequireDefault(require("fs"));
+-var _imageSize = _interopRequireDefault(require("image-size"));
++var _imageSize = _interopRequireDefault(
++  require("@workspace/metro-image-size"),
++);
+ var _path = _interopRequireDefault(require("path"));
+ function _interopRequireDefault(e) {
+   return e && e.__esModule ? e : { default: e };
