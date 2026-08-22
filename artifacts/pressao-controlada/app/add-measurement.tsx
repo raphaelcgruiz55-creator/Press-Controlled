@@ -35,10 +35,12 @@ export default function AddMeasurementScreen() {
   } : initialDraft);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [showDiscardPrompt, setShowDiscardPrompt] = useState(false);
   const [allowRouteRemoval, setAllowRouteRemoval] = useState(false);
   const pendingNavigationAction = useRef<NavigationAction | null>(null);
   const pendingExit = useRef<(() => void) | null>(null);
+  const saveInFlight = useRef(false);
   const set = (key: keyof MeasurementDraft, value: string) => setDraft((prev) => ({ ...prev, [key]: key === 'systolic' || key === 'diastolic' || key === 'pulse' ? value.replace(/[^0-9]/g, '') : value }));
   const hasUnsavedChanges = existing
     ? draft.date !== existing.measuredAt.slice(0, 10)
@@ -111,12 +113,16 @@ export default function AddMeasurementScreen() {
   };
 
   const leaveAfterSave = () => {
+    setSubmitted(true);
     pendingNavigationAction.current = null;
-    pendingExit.current = () => router.replace('/(tabs)' as never);
+    pendingExit.current = () => router.replace('/(tabs)/history' as never);
     setAllowRouteRemoval(true);
   };
 
   const handleSave = async () => {
+    if (saveInFlight.current || submitted) return;
+    setError('');
+
     const systolic = Number(draft.systolic);
     const diastolic = Number(draft.diastolic);
     const pulse = Number(draft.pulse);
@@ -133,8 +139,9 @@ export default function AddMeasurementScreen() {
       return;
     }
     const measuredAt = new Date(`${draft.date}T${draft.time}:00`).toISOString();
+    saveInFlight.current = true;
+    setSaving(true);
     try {
-      setSaving(true);
       await saveMeasurement({ id: existing?.id, userId: '', systolic, diastolic, pulse, measuredAt, notes: draft.notes.trim() });
       leaveAfterSave();
     } catch (saveError) {
@@ -149,6 +156,7 @@ export default function AddMeasurementScreen() {
         message,
       );
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
   };
@@ -164,7 +172,7 @@ export default function AddMeasurementScreen() {
         <Field label="Pulso (bpm)" value={draft.pulse} onChangeText={(value) => set('pulse', value)} placeholder="Ex.: 72" keyboardType="numeric" autoCapitalize="none" />
         <Field label="Observação (opcional)" value={draft.notes} onChangeText={(value) => set('notes', value)} placeholder="Ex.: após exercício, antes do café..." multiline />
         {error ? <Text style={[styles.error, { color: colors.destructive }]}>{error}</Text> : null}
-        <PrimaryButton label={saving ? 'Salvando...' : existing ? 'Salvar alterações' : 'Salvar medição'} onPress={() => void handleSave()} disabled={saving} icon="check" />
+        <PrimaryButton label={saving ? 'Salvando...' : submitted ? 'Medição enviada' : existing ? 'Salvar alterações' : 'Salvar medição'} onPress={() => void handleSave()} disabled={saving || submitted} icon="check" />
         <Text style={[styles.helper, { color: colors.mutedForeground }]}>Você pode registrar várias medições no mesmo dia.</Text>
       </Screen>
       <Modal visible={showDiscardPrompt} transparent animationType="fade" onRequestClose={() => setShowDiscardPrompt(false)}>

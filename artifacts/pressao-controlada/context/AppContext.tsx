@@ -1,9 +1,13 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Measurement, Profile, Reminder } from '@/types/app';
 import { healthApi, type HealthSnapshot } from '@/services/health-api';
 import { localStore, type PendingChange } from '@/services/storage';
 import { measurementTimestamp } from '@/utils/date';
-
+import {
+  setReminderNotificationUser,
+  synchronizeReminderNotifications,
+  type ReminderScheduleResult,
+} from '@/services/reminder-notifications';
 type AppContextValue = {
   hydrated: boolean;
   onboardingComplete: boolean;
@@ -15,13 +19,13 @@ type AppContextValue = {
   saveProfile: (profile: Profile) => Promise<void>;
   saveMeasurement: (input: Omit<Measurement, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }) => Promise<void>;
   deleteMeasurement: (id: string) => Promise<void>;
-  updateReminder: (reminder: Reminder) => Promise<void>;
+  updateReminder: (reminder: Reminder) => Promise<{ synced: boolean; schedule: ReminderScheduleResult }>;
+  resyncReminderNotifications: () => Promise<ReminderScheduleResult>;
 };
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-// All writes and sync reads share one queue. A server snapshot is never applied
-// between a local write and durable storage of its pending operation.
+const defaultReminder: Reminder = { enabled: false, time: '08:00', days: [1, 2, 3, 4, 5] };
 let syncChain: Promise<void> = Promise.resolve();
 
 function withSyncLock<T>(work: () => Promise<T>) {
@@ -67,8 +71,9 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
   const [onboardingComplete, setOnboardingComplete] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(userProfile ?? null);
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
-  const [reminder, setReminder] = useState<Reminder>({ enabled: false, time: '08:00', days: [1, 2, 3, 4, 5] });
+  const [reminder, setReminder] = useState<Reminder>(defaultReminder);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const measurementSaveInFlight = useRef(new Map<string, Promise<void>>());
 
   const applySnapshot = useCallback(async (snapshot: HealthSnapshot, activeUserId: string) => {
     const remoteMeasurements = snapshot.measurements
@@ -82,15 +87,22 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
     setProfile(snapshot.profile);
     setMeasurements(remoteMeasurements);
     setReminder(snapshot.reminder);
+    await synchronizeReminderNotifications(activeUserId, snapshot.reminder);
   }, []);
 
   useEffect(() => {
     let cancelled = false;
+    void setReminderNotificationUser(userId);
+
     async function load() {
       const complete = await localStore.getOnboardingComplete();
       if (cancelled) return;
       setOnboardingComplete(complete);
       if (!userId) {
+        setProfile(null);
+        setMeasurements([]);
+        setReminder(defaultReminder);
+        setSyncNotice(null);
         setHydrated(true);
         return;
       }
@@ -105,6 +117,8 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
       setProfile(storedProfile ?? userProfile ?? null);
       setMeasurements(storedMeasurements.sort((a, b) => (measurementTimestamp(b.measuredAt) ?? 0) - (measurementTimestamp(a.measuredAt) ?? 0)));
       setReminder(storedReminder);
+      await synchronizeReminderNotifications(userId, storedReminder);
+      if (cancelled) return;
 
       try {
         const synchronized = await withSyncLock(async () => {
@@ -116,13 +130,9 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
             });
             await localStore.markMigrationComplete(userId);
           }
-          if (!(await flushPendingChanges(userId))) {
-            return false;
-          }
+          if (!(await flushPendingChanges(userId))) return false;
           const snapshot = await healthApi.getSnapshot();
-          if ((await localStore.getPendingChanges(userId)).length > 0) {
-            return false;
-          }
+          if ((await localStore.getPendingChanges(userId)).length > 0 || cancelled) return false;
           await applySnapshot(snapshot, userId);
           return true;
         });
@@ -138,6 +148,7 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
       }
       if (!cancelled) setHydrated(true);
     }
+
     void load();
     return () => {
       cancelled = true;
@@ -171,34 +182,48 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
 
   const saveMeasurement = useCallback(async (input: Omit<Measurement, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }) => {
     if (!userId) throw new Error('Não foi possível identificar sua sessão. Entre novamente para salvar a medição.');
-    const synced = await withSyncLock(async () => {
-      const currentMeasurements = await localStore.getMeasurements(userId);
-      const previous = currentMeasurements.find((item) => item.id === input.id);
-      const now = new Date().toISOString();
-      const next: Measurement = {
-        ...input,
-        id: input.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-        userId,
-        createdAt: previous?.createdAt ?? now,
-        updatedAt: now,
-      };
-      const nextList = [...currentMeasurements.filter((item) => item.id !== next.id), next]
-        .sort((a, b) => (measurementTimestamp(b.measuredAt) ?? 0) - (measurementTimestamp(a.measuredAt) ?? 0));
-      await localStore.queuePendingChange(userId, {
-        operationId: operationId(),
-        type: previous ? 'measurement-update' : 'measurement-create',
-        measurement: next,
+    const existingSave = measurementSaveInFlight.current.get(userId);
+    if (existingSave) return existingSave;
+
+    const savePromise = (async () => {
+      const synced = await withSyncLock(async () => {
+        const currentMeasurements = await localStore.getMeasurements(userId);
+        const previous = currentMeasurements.find((item) => item.id === input.id);
+        const now = new Date().toISOString();
+        const next: Measurement = {
+          ...input,
+          id: input.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+          userId,
+          createdAt: previous?.createdAt ?? now,
+          updatedAt: now,
+        };
+        const nextList = [...currentMeasurements.filter((item) => item.id !== next.id), next]
+          .sort((a, b) => (measurementTimestamp(b.measuredAt) ?? 0) - (measurementTimestamp(a.measuredAt) ?? 0));
+        await localStore.queuePendingChange(userId, {
+          operationId: operationId(),
+          type: previous ? 'measurement-update' : 'measurement-create',
+          measurement: next,
+        });
+        await localStore.saveMeasurements(userId, nextList);
+        setMeasurements(nextList);
+        return flushPendingChanges(userId);
       });
-      await localStore.saveMeasurements(userId, nextList);
-      setMeasurements(nextList);
-      return flushPendingChanges(userId);
-    });
-    if (synced) {
-      setSyncNotice(null);
-      return;
+      if (synced) {
+        setSyncNotice(null);
+        return;
+      }
+      setSyncNotice('Medição salva neste dispositivo. Ela será sincronizada quando houver conexão.');
+      throw new Error('Medição salva localmente, mas não foi possível sincronizar agora.');
+    })();
+
+    measurementSaveInFlight.current.set(userId, savePromise);
+    try {
+      await savePromise;
+    } finally {
+      if (measurementSaveInFlight.current.get(userId) === savePromise) {
+        measurementSaveInFlight.current.delete(userId);
+      }
     }
-    setSyncNotice('Medição salva neste dispositivo. Ela será sincronizada quando houver conexão.');
-    throw new Error('Medição salva localmente, mas não foi possível sincronizar agora.');
   }, [userId]);
 
   const deleteMeasurement = useCallback(async (id: string) => {
@@ -225,7 +250,7 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
 
   const updateReminder = useCallback(async (nextReminder: Reminder) => {
     if (!userId) throw new Error('Não foi possível identificar sua sessão. Entre novamente para salvar o lembrete.');
-    const synced = await withSyncLock(async () => {
+    const result = await withSyncLock(async () => {
       await localStore.queuePendingChange(userId, {
         operationId: operationId(),
         type: 'reminder',
@@ -233,15 +258,18 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
       });
       await localStore.saveReminder(userId, nextReminder);
       setReminder(nextReminder);
-      return flushPendingChanges(userId);
+      const schedule = await synchronizeReminderNotifications(userId, nextReminder);
+      const synced = await flushPendingChanges(userId);
+      return { synced, schedule };
     });
-    if (synced) {
-      setSyncNotice(null);
-      return;
-    }
-    setSyncNotice('Lembrete salvo neste dispositivo. Ele será sincronizado quando houver conexão.');
-    throw new Error('Lembrete salvo localmente, mas não foi possível sincronizar agora.');
+    setSyncNotice(result.synced ? null : 'Lembrete salvo neste dispositivo. Ele será sincronizado novamente quando houver conexão.');
+    return result;
   }, [userId]);
+
+  const resyncReminderNotifications = useCallback(async () => {
+    if (!userId) return { status: 'inactive-user' } as ReminderScheduleResult;
+    return synchronizeReminderNotifications(userId, reminder);
+  }, [reminder, userId]);
 
   const value = useMemo(() => ({
     hydrated,
@@ -255,7 +283,8 @@ export function AppProvider({ children, userId, userProfile, authTokenReady = tr
     saveMeasurement,
     deleteMeasurement,
     updateReminder,
-  }), [deleteMeasurement, hydrated, markOnboardingComplete, measurements, onboardingComplete, profile, reminder, saveMeasurement, saveProfile, syncNotice, updateReminder]);
+    resyncReminderNotifications,
+  }), [deleteMeasurement, hydrated, markOnboardingComplete, measurements, onboardingComplete, profile, reminder, resyncReminderNotifications, saveMeasurement, saveProfile, syncNotice, updateReminder]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
